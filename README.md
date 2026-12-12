@@ -1,41 +1,44 @@
-# Laboratório de Cibersegurança — Auditoria de Autenticação
+# Laboratório de Cibersegurança — Kali Linux e Medusa
 
 Projeto final do Santander Bootcamp de Cibersegurança — DIO.
 
-## Objetivo e escopo
-Estudar autenticação em FTP, aplicações web e SMB, interpretar resultados de ferramentas de segurança e propor controles defensivos. Os testes foram restritos às máquinas virtuais do laboratório próprio, em rede Host-only (somente hospedeiro), sem autorização para extrapolar esse ambiente.
+## Objetivo
 
-## Ambiente
+Estudar ataques de força bruta em FTP, formulários web e SMB, utilizar ferramentas de auditoria de autenticação em ambiente controlado, interpretar os resultados e propor medidas de prevenção.
+
+## 1. Configuração do ambiente
+
 | Componente | Configuração |
-|---|---|
+| --- | --- |
 | Virtualização | Oracle VirtualBox |
-| Estação de testes | Kali Linux |
-| Alvo de laboratório | Metasploitable 2 — 192.168.56.103 |
+| Máquina de testes | Kali Linux |
+| Máquina vulnerável | Metasploitable 2 (192.168.56.103) |
 | Aplicação web | DVWA |
-| Rede | Host-only |
+| Rede | Host-only (somente hospedeiro) |
 | Ferramentas | Nmap e Medusa 2.3 |
 
-A conectividade foi validada antes dos testes. A configuração inicial da rede apresentou VERR_INTNET_FLT_IF_NOT_FOUND, posteriormente resolvido.
+As duas máquinas virtuais foram configuradas na mesma rede Host-only. A conectividade foi validada antes dos testes, realizados exclusivamente no laboratório próprio.
 
-## 1. Reconhecimento de serviços
-Comandos estudados e utilizados para identificação de serviços:
+## 2. Reconhecimento dos serviços
+
+Foi utilizado o Nmap para identificar portas abertas e versões dos serviços.
 
 ```bash
 nmap -sV 192.168.56.103
 ```
 
 | Porta TCP | Serviço identificado |
-|---|---|
-| 21 | vsftpd 2.3.4 |
-| 80 | Apache 2.2.8 |
-| 139 e 445 | Samba 3.x–4.x (estimativa do Nmap) |
-| 2121 | ProFTPD 1.3.1 |
+| --- | --- |
+| 21 | FTP — vsftpd 2.3.4 |
+| 80 | HTTP — Apache 2.2.8 |
+| 139 e 445 | SMB — Samba 3.x–4.x (estimativa do Nmap) |
+| 2121 | FTP — ProFTPD 1.3.1 |
 
-![Reconhecimento](images/01-nmap.png)
-![Continuação](images/02-nmap.png)
+![Reconhecimento com Nmap](images/01-nmap.png)
 
-## 2. Estudo do Medusa
-A versão instalada foi identificada como 2.3. Foram consultados os módulos FTP (2.1), web-form (2.1) e smbnt (3.0).
+## 3. Estudo do Medusa
+
+Foram consultados os módulos disponíveis e a documentação dos módulos FTP, web-form e smbnt.
 
 ```bash
 medusa -d
@@ -44,63 +47,65 @@ medusa -M web-form -q
 medusa -M smbnt -q
 ```
 
-`-d` lista módulos, `-M` seleciona um módulo e `-q` consulta sua documentação específica. A disponibilidade de um módulo não comprova a execução bem-sucedida de um teste.
+O parâmetro `-d` lista os módulos, `-M` seleciona o módulo e `-q` consulta sua documentação.
 
-![Módulos](images/03-medusa-modulos.png)
-[Documentação FTP](images/05-medusa-ftp.png) · [Documentação web](images/07-medusa-web.png) · [Documentação SMB](images/08-medusa-smb.png)
+## 4. FTP — validação de acesso e estudo de força bruta
 
-## 3. FTP — validação de autenticação
-Foi realizada uma conexão manual com uma conta conhecida do laboratório:
+A força bruta consiste em realizar tentativas sistemáticas de autenticação. Um ataque de dicionário utiliza uma lista de senhas candidatas. Neste cenário, foi realizada a validação manual de acesso FTP com uma conta conhecida do laboratório.
 
 ```bash
 ftp 192.168.56.103
 ```
 
-O servidor respondeu com `220`, solicitou a senha com `331` e confirmou a autenticação com `230 Login successful`. O teste comprova acesso com credencial conhecida, não descoberta automatizada de senha.
+O servidor retornou o código `331`, solicitando a senha, e `230 Login successful`, confirmando a autenticação.
 
-![FTP](images/11-ftp-login.png)
+![Autenticação FTP](images/11-ftp-login.png)
 
-## 4. DVWA — análise de falsos positivos
-Foi reproduzido um teste automatizado com o módulo HTTP do Medusa, usando listas pequenas de quatro usuários e quatro senhas de laboratório. O resultado exibiu múltiplos `ACCOUNT FOUND` e `SUCCESS`, inclusive para diferentes senhas do mesmo usuário.
+**Resultado:** acesso FTP confirmado. O teste automatizado de força bruta em FTP não foi realizado.
 
-![Resultado do experimento](images/12-dvwa-resultado.png)
+## 5. DVWA — teste de autenticação web
 
-A validação manual relatada durante o projeto mostrou que combinações inválidas foram classificadas como sucesso. A própria página DVWA apresenta uma dica com credenciais padrão.
+Foi realizado um teste automatizado com o módulo HTTP do Medusa no ambiente DVWA, utilizando os arquivos `users.txt` e `pass.txt`, contendo quatro usuários e quatro senhas de laboratório, respectivamente. O comando utilizado está registrado na captura do experimento. O módulo selecionado foi `http`, e não `web-form`.
 
-![Página DVWA](images/13-dvwa-login.png)
+A ferramenta apresentou registros `ACCOUNT CHECK` (tentativa de autenticação) e `ACCOUNT FOUND [SUCCESS]` (resultado classificado como sucesso).
 
-Na demonstração didática de referência, foram observados avisos `Invalid method` associados a opções de formulário e de falha. Isso evidencia uma incompatibilidade de configuração naquela execução. O módulo HTTP e o módulo web-form têm propósitos distintos. A causa interna exata dos falsos positivos na execução local não foi confirmada por análise de tráfego ou código-fonte.
+![Resultado do teste web](images/12-dvwa-resultado.png)
 
-**Conclusão:** resposta HTTP não equivale a autenticação válida; a ordem dos registros e os contadores de progresso não comprovam a validade das credenciais. O experimento não comprovou descoberta automatizada de credenciais. A validação independente é indispensável.
+A validação manual mostrou que combinações inválidas também receberam a indicação de sucesso. A página de login do DVWA apresenta as credenciais padrão do ambiente.
 
-## 5. SMB — estudo conceitual
-O Nmap identificou serviços nas portas 139 e 445. Foi consultada a documentação do módulo smbnt, que distingue autenticação e acesso administrativo. O password spraying consiste em testar uma mesma senha em diferentes contas, diferentemente de concentrar numerosas tentativas em uma única conta. A enumeração de usuários e o teste automatizado SMB não foram executados nesta entrega.
+![Página de login DVWA](images/13-dvwa-login.png)
 
-[Documentação do módulo](images/09-medusa-smb.png) · [Interpretação de privilégios](images/10-medusa-smb.png)
+**Resultado:** foram identificados falsos positivos. O experimento não comprovou a descoberta automatizada de credenciais válidas. O aprendizado foi compreender a necessidade de validar os resultados da ferramenta por meio de acesso efetivo à aplicação. A causa exata dos falsos positivos não foi confirmada. As listas originais não foram anexadas ao repositório.
 
-## 6. Recomendações de mitigação
-| Cenário | Controle recomendado | Evidência esperada em validação futura |
-|---|---|---|
-| FTP | Desativar FTP convencional quando possível; usar SFTP ou FTPS; remover credenciais padrão | Conexões protegidas e rejeição de credenciais inválidas |
-| Web | Limitação de tentativas, MFA, senhas fortes, mensagens de erro uniformes | Bloqueio ou atraso controlado e eventos de autenticação registrados |
-| SMB | Desativar SMBv1, restringir acesso de rede, revisar privilégios e políticas de autenticação | Acesso restrito e eventos de falha monitorados |
-| Geral | Monitorar falhas por conta e origem, atualizar sistemas e aplicar menor privilégio | Alertas e registros auditáveis |
+## 6. SMB — password spraying e enumeração de usuários
 
-As medidas acima são recomendações; não foram implementadas nem validadas neste laboratório.
+O password spraying consiste em testar uma mesma senha em diferentes contas. A enumeração de usuários consiste em identificar contas existentes no ambiente avaliado.
 
-## 7. Resultados e limitações
-- Infraestrutura, conectividade, reconhecimento e consulta de módulos concluídos.
-- Autenticação manual FTP confirmada.
-- Experimento automatizado web realizado, com falsos positivos identificados por validação manual relatada.
-- SMB abordado conceitualmente; mitigação proposta, sem teste de eficácia.
-- Não houve comprovação de descoberta automatizada de credenciais válidas.
+Foi estudado o módulo smbnt do Medusa e identificada a disponibilidade do serviço SMB no laboratório. A documentação do módulo diferencia mecanismos de autenticação e modos de conexão.
 
-O principal aprendizado foi a necessidade de interpretar avisos, compreender os módulos e validar resultados antes de concluir que existe uma vulnerabilidade. A entrega adota a modalidade flexível prevista no desafio.
+![Documentação do módulo SMB](images/08-medusa-smb.png)
 
-## Referências para estudo
-- [Kali Linux](https://www.kali.org/)
-- [Medusa](https://github.com/jmk-foofus/medusa)
-- [Nmap](https://nmap.org/book/)
-- [DVWA](https://github.com/digininja/DVWA)
-- [OWASP — Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
-- [MITRE ATT&CK — Brute Force](https://attack.mitre.org/techniques/T1110/)
+**Resultado:** cenário abordado conceitualmente. A enumeração de usuários e o password spraying não foram executados.
+
+## 7. Recomendações de mitigação
+
+| Serviço | Medidas de prevenção |
+| --- | --- |
+| FTP | Remover credenciais padrão, utilizar senhas fortes e substituir FTP convencional por protocolos com criptografia. |
+| Web | Limitar tentativas de autenticação, utilizar senhas fortes e autenticação multifator (MFA). |
+| SMB | Restringir o acesso ao serviço, desativar protocolos obsoletos e monitorar falhas de autenticação. |
+
+As medidas são recomendações de prevenção e não tem como serem implementadas ou testadas neste laboratório.
+
+## 8. Conclusão
+
+O projeto permitiu configurar um ambiente virtualizado, identificar serviços, estudar os módulos do Medusa, validar um acesso FTP e analisar um teste automatizado de autenticação web. Também foram estudados os conceitos de password spraying e medidas de prevenção.
+
+A entrega segue a modalidade flexível prevista no desafio da DIO, combinando experiências práticas e estudo conceitual. Os resultados foram registrados de acordo com as atividades realizadas, sem apresentar testes não executados como concluídos.
+
+## Documentações indicadas pela DIO
+
+- [Kali Linux — Site Oficial](https://www.kali.org)
+- [DVWA — Damn Vulnerable Web Application](http://www.dvwa.co.uk/)
+- [Medusa — Documentação](http://www.foofus.net/jmk/medusa/medusa.html)
+- [Nmap — Manual Oficial](https://nmap.org/book/)

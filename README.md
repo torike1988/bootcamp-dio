@@ -95,7 +95,7 @@ Foi estudado o módulo smbnt do Medusa e identificada a disponibilidade do servi
 | Web | Limitar tentativas de autenticação, utilizar senhas fortes e autenticação multifator (MFA). |
 | SMB | Restringir o acesso ao serviço, desativar protocolos obsoletos e monitorar falhas de autenticação. |
 
-As medidas são recomendações de prevenção e não tem como serem implementadas ou testadas neste laboratório.
+As medidas apresentadas são recomendações de prevenção e não foram implementadas ou testadas neste laboratório.
 
 ## 8. Conclusão
 
